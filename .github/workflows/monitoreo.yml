@@ -1,0 +1,45 @@
+name: Monitoreo Automatico API Events
+
+on:
+  # Permite ejecutarlo manualmente con un botón cuando quieras
+  workflow_dispatch:
+  # Se ejecuta automáticamente cada 6 horas
+  schedule:
+    - cron: '0 */6 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  run-newman:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar archivos del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar Newman y el reporte HTML
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Ejecutar pruebas de API y generar HTML
+        # continue-on-error permite publicar el reporte incluso si alguna prueba falla (para ver el error en rojo)
+        continue-on-error: true
+        run: |
+          mkdir -p public
+          newman run EventHub_RahulAcademy.postman_collection.json \
+            -e "Entorno Booker.postman_environment.json" \
+            --folder "Events" \
+            -r htmlextra \
+            --reporter-htmlextra-export ./public/index.html \
+            --reporter-htmlextra-title "Estado de Servicios - EventHub"
+
+      - name: Publicar reporte en GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
